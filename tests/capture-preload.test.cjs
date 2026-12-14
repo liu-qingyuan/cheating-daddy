@@ -20,6 +20,7 @@ test('preload offers only the capture and permission actions and keeps existing 
     assert.deepEqual(Object.keys(bridge).sort(), [
         'captureQuestion',
         'checkPermissions',
+        'copyText',
         'openPermissionSettings',
         'requestMicrophonePermission',
         'submitImage',
@@ -27,11 +28,13 @@ test('preload offers only the capture and permission actions and keeps existing 
     ]);
     assert.equal(Object.isFrozen(bridge), true);
     assert.equal(await bridge.captureQuestion(0.85), reply);
+    assert.equal(await bridge.copyText('x = 1'), reply);
     assert.equal(await bridge.checkPermissions(), reply);
     assert.equal(await bridge.openPermissionSettings('screen'), reply);
     assert.equal(await bridge.requestMicrophonePermission(), reply);
     assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
         ['capture-question-screen', { quality: 0.85 }],
+        ['clipboard-write-text', 'x = 1'],
         ['media-permissions'],
         ['open-media-settings', 'screen'],
         ['media-access-status', 'microphone', true],

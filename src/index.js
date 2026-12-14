@@ -3,7 +3,7 @@ if (require('electron-squirrel-startup')) {
 }
 
 const fs = require('node:fs/promises');
-const { app, BrowserWindow, shell, dialog, ipcMain: electronIpcMain, Tray, Menu, nativeImage, globalShortcut } = require('electron');
+const { app, BrowserWindow, shell, dialog, ipcMain: electronIpcMain, Tray, Menu, nativeImage, globalShortcut, clipboard } = require('electron');
 const {
     createWindow,
     updateGlobalShortcuts,
@@ -172,6 +172,11 @@ function setupGeneralIpcHandlers() {
             action
         ];
         if (channel) sendToRenderer(channel);
+    });
+    ipcMain.handle('clipboard-write-text', (_event, text) => {
+        if (typeof text !== 'string' || text.length > 1000000) return false;
+        clipboard.writeText(text);
+        return true;
     });
     ipcMain.handle('phone:status', () => phone.getStatus());
     ipcMain.handle('phone:start', () => phone.startTeleprompter());

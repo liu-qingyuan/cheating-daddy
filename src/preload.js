@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('deskNoteCapture', {
     submitImage: image => ipcRenderer.invoke('send-image-content', image),
     submitImages: submission => ipcRenderer.invoke('send-images-content', submission),
     captureQuestion: quality => ipcRenderer.invoke('capture-question-screen', { quality }),
+    copyText: text => ipcRenderer.invoke('clipboard-write-text', text),
     checkPermissions: () => ipcRenderer.invoke('media-permissions'),
     openPermissionSettings: type => ipcRenderer.invoke('open-media-settings', type),
     requestMicrophonePermission: () => ipcRenderer.invoke('media-access-status', 'microphone', true),

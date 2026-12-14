@@ -2,6 +2,7 @@ import { LocalizedElement } from '../../utils/localized-element.js';
 import { html, css } from '../../assets/lit-core-2.7.4.min.js';
 import { unifiedPageStyles } from './sharedPageStyles.js';
 import './SessionShots.js';
+import './MarkdownBlock.js';
 
 export class HistoryView extends LocalizedElement {
     static styles = [
@@ -438,7 +439,7 @@ export class HistoryView extends LocalizedElement {
                                 ${msg.type === 'ai' ? this.t('AI 回答') : this.t({ mic: '我 · 麦克风', system: '对方 · 系统声音', file: '导入音频', text: '文字提问', image: '截图提问' }[msg.source] || '提问（旧记录未标记来源）')}
                             </div>
                             <session-shots .sessionId=${this.selectedSession.sessionId} .names=${msg.images || []}></session-shots>
-                            <div class="message-body">${msg.content}</div>
+                            ${msg.type === 'ai' ? html`<markdown-block .content=${msg.content}></markdown-block>` : html`<div class="message-body">${msg.content}</div>`}
                             <div class="message-meta">${this.formatTime(msg.timestamp)}</div>
                         </div>
                     </div>
@@ -454,7 +455,7 @@ export class HistoryView extends LocalizedElement {
                     <div class="message-row screen">
                         <div class="message">
                             <session-shots .sessionId=${this.selectedSession.sessionId} .names=${entry.images || []}></session-shots>
-                            <div class="message-body">${entry.response || ''}</div>
+                            <markdown-block .content=${entry.response || ''}></markdown-block>
                             <div class="message-meta">${this.formatTime(entry.timestamp)}</div>
                         </div>
                     </div>

@@ -1,341 +1,211 @@
 import { LocalizedElement } from '../../utils/localized-element.js';
 import { html, css } from '../../assets/lit-core-2.7.4.min.js';
 import './SessionShots.js';
+import { copyCodeFromClick, markdownStyles, renderMarkdown } from './MarkdownBlock.js';
 
 export class AssistantView extends LocalizedElement {
-    static styles = css`
-        :host {
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
+    static styles = [
+        markdownStyles,
+        css`
+            :host {
+                height: 100%;
+                display: flex;
+                flex-direction: column;
+            }
 
-        * {
-            font-family: var(--font);
-            cursor: default;
-        }
+            * {
+                font-family: var(--font);
+                cursor: default;
+            }
 
-        /* ── Response area ── */
+            /* ── Response area ── */
 
-        .response-container {
-            flex: 1;
-            overflow-y: auto;
-            font-size: var(--response-font-size, 15px);
-            line-height: var(--line-height);
-            background: var(--bg-app);
-            padding: var(--space-sm) var(--space-md);
-            scroll-behavior: auto;
-            user-select: text;
-            cursor: text;
-            color: var(--text-primary);
-        }
+            .response-container {
+                flex: 1;
+                overflow-y: auto;
+                font-size: var(--response-font-size, 15px);
+                line-height: var(--line-height);
+                background: var(--bg-app);
+                padding: var(--space-sm) var(--space-md);
+                scroll-behavior: auto;
+                user-select: text;
+                cursor: text;
+                color: var(--text-primary);
+            }
 
-        .response-container * {
-            user-select: text;
-            cursor: text;
-        }
+            .response-container * {
+                user-select: text;
+                cursor: text;
+            }
 
-        .response-container a {
-            cursor: pointer;
-        }
+            .response-container a {
+                cursor: pointer;
+            }
 
-        .response-container [data-word] {
-            display: inline-block;
-        }
+            .response-container [data-word] {
+                display: inline-block;
+            }
 
-        /* ── Markdown ── */
+            .response-container::-webkit-scrollbar {
+                width: 6px;
+            }
 
-        .response-container h1,
-        .response-container h2,
-        .response-container h3,
-        .response-container h4,
-        .response-container h5,
-        .response-container h6 {
-            margin: 1em 0 0.5em 0;
-            color: var(--text-primary);
-            font-weight: var(--font-weight-semibold);
-        }
+            .response-container::-webkit-scrollbar-track {
+                background: transparent;
+            }
 
-        .response-container h1 {
-            font-size: 1.5em;
-        }
-        .response-container h2 {
-            font-size: 1.3em;
-        }
-        .response-container h3 {
-            font-size: 1.15em;
-        }
-        .response-container h4 {
-            font-size: 1.05em;
-        }
-        .response-container h5,
-        .response-container h6 {
-            font-size: 1em;
-        }
+            .response-container::-webkit-scrollbar-thumb {
+                background: var(--border-strong);
+                border-radius: 3px;
+            }
 
-        .response-container p {
-            margin: 0.6em 0;
-            color: var(--text-primary);
-        }
+            .response-container::-webkit-scrollbar-thumb:hover {
+                background: #444444;
+            }
 
-        .response-container ul,
-        .response-container ol {
-            margin: 0.6em 0;
-            padding-left: 1.5em;
-            color: var(--text-primary);
-        }
+            /* ── Response navigation strip ── */
 
-        .response-container li {
-            margin: 0.3em 0;
-        }
+            .response-nav {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: var(--space-sm);
+                padding: var(--space-xs) var(--space-md);
+                border-top: 1px solid var(--border);
+                background: var(--bg-app);
+            }
 
-        .response-container blockquote {
-            margin: 0.8em 0;
-            padding: 0.5em 1em;
-            border-left: 2px solid var(--border-strong);
-            background: var(--bg-surface);
-            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-        }
+            .nav-btn {
+                background: none;
+                border: none;
+                color: var(--text-muted);
+                cursor: pointer;
+                padding: var(--space-xs);
+                border-radius: var(--radius-sm);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                transition: color var(--transition);
+            }
 
-        .response-container code {
-            background: var(--bg-elevated);
-            padding: 0.15em 0.4em;
-            border-radius: var(--radius-sm);
-            font-family: var(--font-mono);
-            font-size: 0.85em;
-        }
+            .nav-btn:hover:not(:disabled) {
+                color: var(--text-primary);
+            }
 
-        .response-container pre {
-            background: var(--bg-surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            padding: var(--space-md);
-            overflow-x: auto;
-            margin: 0.8em 0;
-        }
+            .nav-btn:disabled {
+                opacity: 0.25;
+                cursor: default;
+            }
 
-        .response-container pre code {
-            background: none;
-            padding: 0;
-        }
+            .nav-btn svg {
+                width: 14px;
+                height: 14px;
+            }
 
-        .response-container pre.code-lines {
-            tab-size: 4;
-        }
+            .response-counter {
+                font-size: var(--font-size-xs);
+                color: var(--text-muted);
+                font-family: var(--font-mono);
+                min-width: 40px;
+                text-align: center;
+            }
 
-        .response-container pre.code-lines .line {
-            display: block;
-            min-height: 1.4em;
-        }
+            /* ── Bottom input bar ── */
 
-        .response-container pre.code-lines .ln {
-            display: inline-block;
-            min-width: 2.5ch;
-            margin-right: 1.5ch;
-            text-align: right;
-            color: var(--text-muted);
-            opacity: 0.6;
-            user-select: none;
-        }
+            .input-bar {
+                display: flex;
+                align-items: center;
+                gap: var(--space-sm);
+                padding: var(--space-md);
+                background: var(--bg-app);
+            }
 
-        .response-container pre.code-lines .indent {
-            background-image: repeating-linear-gradient(to right, var(--border-strong) 0 1px, transparent 1px var(--indent-width));
-        }
+            .input-bar-inner {
+                display: flex;
+                align-items: center;
+                flex: 1;
+                background: var(--bg-elevated);
+                border: 1px solid var(--border);
+                border-radius: 100px;
+                padding: 0 var(--space-md);
+                height: 32px;
+                transition: border-color var(--transition);
+            }
 
-        .response-container a {
-            color: var(--accent);
-            text-decoration: underline;
-            text-underline-offset: 2px;
-        }
+            .input-bar-inner:focus-within {
+                border-color: var(--accent);
+            }
 
-        .response-container strong,
-        .response-container b {
-            font-weight: var(--font-weight-semibold);
-        }
+            .input-bar-inner input {
+                flex: 1;
+                background: none;
+                color: var(--text-primary);
+                border: none;
+                padding: 0;
+                font-size: var(--font-size-sm);
+                font-family: var(--font);
+                height: 100%;
+                outline: none;
+            }
 
-        .response-container hr {
-            border: none;
-            border-top: 1px solid var(--border);
-            margin: 1.5em 0;
-        }
+            .input-bar-inner input::placeholder {
+                color: var(--text-muted);
+            }
 
-        .response-container table {
-            border-collapse: collapse;
-            width: 100%;
-            margin: 0.8em 0;
-        }
+            .analyze-btn {
+                position: relative;
+                background: var(--bg-elevated);
+                border: 1px solid var(--border);
+                color: var(--text-primary);
+                cursor: pointer;
+                font-size: var(--font-size-xs);
+                font-family: var(--font-mono);
+                white-space: nowrap;
+                padding: var(--space-xs) var(--space-md);
+                border-radius: 100px;
+                height: 32px;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                transition:
+                    border-color 0.4s ease,
+                    background var(--transition);
+                flex-shrink: 0;
+                overflow: hidden;
+            }
 
-        .response-container th,
-        .response-container td {
-            border: 1px solid var(--border);
-            padding: var(--space-sm);
-            text-align: left;
-        }
+            .analyze-btn:hover:not(.analyzing) {
+                border-color: var(--accent);
+                background: var(--bg-surface);
+            }
 
-        .response-container th {
-            background: var(--bg-surface);
-            font-weight: var(--font-weight-semibold);
-        }
+            .analyze-btn.analyzing {
+                cursor: default;
+                border-color: transparent;
+            }
 
-        .response-container::-webkit-scrollbar {
-            width: 6px;
-        }
+            .analyze-btn-content {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                transition: opacity 0.4s ease;
+                z-index: 1;
+                position: relative;
+            }
 
-        .response-container::-webkit-scrollbar-track {
-            background: transparent;
-        }
+            .analyze-btn.analyzing .analyze-btn-content {
+                opacity: 0;
+            }
 
-        .response-container::-webkit-scrollbar-thumb {
-            background: var(--border-strong);
-            border-radius: 3px;
-        }
-
-        .response-container::-webkit-scrollbar-thumb:hover {
-            background: #444444;
-        }
-
-        /* ── Response navigation strip ── */
-
-        .response-nav {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: var(--space-sm);
-            padding: var(--space-xs) var(--space-md);
-            border-top: 1px solid var(--border);
-            background: var(--bg-app);
-        }
-
-        .nav-btn {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            padding: var(--space-xs);
-            border-radius: var(--radius-sm);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: color var(--transition);
-        }
-
-        .nav-btn:hover:not(:disabled) {
-            color: var(--text-primary);
-        }
-
-        .nav-btn:disabled {
-            opacity: 0.25;
-            cursor: default;
-        }
-
-        .nav-btn svg {
-            width: 14px;
-            height: 14px;
-        }
-
-        .response-counter {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-            font-family: var(--font-mono);
-            min-width: 40px;
-            text-align: center;
-        }
-
-        /* ── Bottom input bar ── */
-
-        .input-bar {
-            display: flex;
-            align-items: center;
-            gap: var(--space-sm);
-            padding: var(--space-md);
-            background: var(--bg-app);
-        }
-
-        .input-bar-inner {
-            display: flex;
-            align-items: center;
-            flex: 1;
-            background: var(--bg-elevated);
-            border: 1px solid var(--border);
-            border-radius: 100px;
-            padding: 0 var(--space-md);
-            height: 32px;
-            transition: border-color var(--transition);
-        }
-
-        .input-bar-inner:focus-within {
-            border-color: var(--accent);
-        }
-
-        .input-bar-inner input {
-            flex: 1;
-            background: none;
-            color: var(--text-primary);
-            border: none;
-            padding: 0;
-            font-size: var(--font-size-sm);
-            font-family: var(--font);
-            height: 100%;
-            outline: none;
-        }
-
-        .input-bar-inner input::placeholder {
-            color: var(--text-muted);
-        }
-
-        .analyze-btn {
-            position: relative;
-            background: var(--bg-elevated);
-            border: 1px solid var(--border);
-            color: var(--text-primary);
-            cursor: pointer;
-            font-size: var(--font-size-xs);
-            font-family: var(--font-mono);
-            white-space: nowrap;
-            padding: var(--space-xs) var(--space-md);
-            border-radius: 100px;
-            height: 32px;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            transition:
-                border-color 0.4s ease,
-                background var(--transition);
-            flex-shrink: 0;
-            overflow: hidden;
-        }
-
-        .analyze-btn:hover:not(.analyzing) {
-            border-color: var(--accent);
-            background: var(--bg-surface);
-        }
-
-        .analyze-btn.analyzing {
-            cursor: default;
-            border-color: transparent;
-        }
-
-        .analyze-btn-content {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            transition: opacity 0.4s ease;
-            z-index: 1;
-            position: relative;
-        }
-
-        .analyze-btn.analyzing .analyze-btn-content {
-            opacity: 0;
-        }
-
-        .analyze-canvas {
-            position: absolute;
-            inset: -1px;
-            width: calc(100% + 2px);
-            height: calc(100% + 2px);
-            pointer-events: none;
-        }
-    `;
+            .analyze-canvas {
+                position: absolute;
+                inset: -1px;
+                width: calc(100% + 2px);
+                height: calc(100% + 2px);
+                pointer-events: none;
+            }
+        `,
+    ];
 
     static properties = {
         responses: { type: Array },
@@ -440,40 +310,7 @@ export class AssistantView extends LocalizedElement {
     }
 
     renderMarkdown(content) {
-        if (typeof window !== 'undefined' && window.marked) {
-            try {
-                const renderer = new window.marked.Renderer();
-                renderer.image = (_href, _title, alt) => {
-                    const label = document.createElement('span');
-                    label.textContent = alt;
-                    return label.innerHTML;
-                };
-                renderer.code = code => this.renderCodeBlock(code);
-                const rendered = window.marked.parse(content, { breaks: true, gfm: true, sanitize: true, silent: true, renderer });
-                return this.wrapWordsInSpans(rendered);
-            } catch (error) {
-                console.warn('Error parsing markdown:', error);
-            }
-        }
-        const text = document.createElement('div');
-        text.textContent = content;
-        return text.innerHTML;
-    }
-
-    renderCodeBlock(code) {
-        const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const lines = String(code).replace(/\n$/, '').split('\n');
-        const width = indent => indent.replace(/\t/g, '    ').length;
-        const sizes = lines.map(line => width(line.match(/^[ \t]*/)[0])).filter(size => size > 0);
-        const unit = sizes.length ? Math.min(8, Math.max(2, Math.min(...sizes))) : 4;
-        const body = lines
-            .map((line, index) => {
-                const indent = line.match(/^[ \t]*/)[0];
-                const guide = indent && line.trim() ? '<span class="indent">' + escape(indent) + '</span>' : escape(indent);
-                return '<span class="line"><span class="ln">' + (index + 1) + '</span>' + guide + escape(line.slice(indent.length)) + '</span>';
-            })
-            .join('');
-        return '<pre class="code-lines" style="--indent-width: ' + unit + 'ch"><code>' + body + '</code></pre>\n';
+        return this.wrapWordsInSpans(renderMarkdown(content));
     }
 
     wrapWordsInSpans(html) {
@@ -1298,10 +1135,11 @@ export class AssistantView extends LocalizedElement {
                 }
             </div>
             <div
-                class="response-container"
+                class="response-container markdown"
                 id="responseContainer"
                 style=${this.showHistory ? 'display:none' : ''}
                 @scroll=${this.handleAnswerScroll}
+                @click=${copyCodeFromClick}
             ></div>
             ${
                 this.showHistory
@@ -1320,7 +1158,7 @@ export class AssistantView extends LocalizedElement {
                                                     .names=${this.responseContexts[index]?.images || []}
                                                 ></session-shots>
                                                 <strong style="display:block;margin-top:8px;color:#34d399">${this.t('AI 回答')}</strong>
-                                                <div style="white-space:pre-wrap">${answer}</div>
+                                                <markdown-block .content=${answer}></markdown-block>
                                             </article>`
                                     )
                                   : this.t('暂无已完成的回答')
