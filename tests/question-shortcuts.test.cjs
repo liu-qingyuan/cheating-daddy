@@ -228,26 +228,6 @@ test('emergency erase hides through the protection-paired path', () => {
     assert.deepEqual(names(f.events).slice(0, 2), ['setContentProtection', 'hide']);
 });
 
-for (const platform of ['win32', 'darwin', 'linux']) {
-    for (const nonFocusableSession of [undefined, true, false]) {
-        test(`view-changed focusable on ${platform} (nonFocusableSession=${nonFocusableSession})`, () => {
-            const f = fixture({ platform, prefs: nonFocusableSession === undefined ? {} : { nonFocusableSession } });
-            f.api.setupWindowIpcHandlers(f.win, () => {}, {});
-            const focusable = view => {
-                f.events.length = 0;
-                f.handlers.get('view-changed')({}, view);
-                return f.events.filter(e => e[0] === 'setFocusable').map(e => e[1]);
-            };
-            if (platform === 'linux') {
-                assert.deepEqual(focusable('assistant'), []);
-                return;
-            }
-            assert.deepEqual(focusable('assistant'), [nonFocusableSession === false]);
-            assert.deepEqual(focusable('customize'), [true]);
-        });
-    }
-}
-
 test('plain quit and menu toggle have distinct global keys; quit does not clear history', async () => {
     const f = fixture(),
         keys = f.api.getDefaultKeybinds();

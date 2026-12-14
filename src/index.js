@@ -12,6 +12,7 @@ const {
     hideWindow,
     reassertContentProtection,
     applyOverlayDisplay,
+    applyWindowFocusability,
 } = require('./utils/window');
 const { setupGeminiIpcHandlers, stopMacOSAudioCapture, sendToRenderer } = require('./utils/gemini');
 const storage = require('./storage');
@@ -136,6 +137,7 @@ app.whenReady().then(async () => {
         applyKeybinds: keybinds => updateGlobalShortcuts(keybinds, mainWindow, sendToRenderer, geminiSessionRef),
         onPreferenceUpdated: key => {
             if (key === 'overlayDisplayId') applyOverlayDisplay(mainWindow);
+            if (key === 'nonFocusableSession') applyWindowFocusability(mainWindow);
         },
     });
     setupGeneralIpcHandlers();

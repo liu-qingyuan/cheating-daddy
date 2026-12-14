@@ -3,13 +3,32 @@ const path = require('node:path');
 const storage = require('../storage');
 
 let mouseEventsIgnored = false;
+let currentView = null;
 let questionShortcutStatus = {};
+
+// 窗口是否可聚焦跟着「点击穿透」走，而不是跟着视图走。只有同时满足以下三条才设为不可聚焦：
+//   1. 处于实时视图（assistant）；
+//   2. 点击穿透已开——这是「瞥一眼」模式：点击落到背后的会议/视频窗，不该抢焦点，也不需要键盘；
+//   3. nonFocusableSession 偏好没关（默认开；部分网站/会议软件会检测窗口聚焦率，关掉它就是逃生口）。
+// 穿透关掉（⌘M）即用户主动进入「交互」模式：窗口必须能接收键盘，选中答案 ⌘C、输入框 ⌘V 才能用。
+// 其他视图（设置等）始终可聚焦。Win 下 setFocusable(false) 即 WS_EX_NOACTIVATE——窗口不再被激活，但鼠标
+// 点击照旧可达（按钮、拖拽、滚轮都正常），于是背后窗口保持焦点；快捷键全是 globalShortcut，不受影响。
+// setFocusable 只支持 Win/macOS。
+// 注意：setFocusable(true) 本身不会激活窗口，焦点只在用户点击时才移过来。这里刻意不调 focus()，别"顺手"加上，
+// 否则切模式就会把焦点从背后窗口抢走。
+function applyWindowFocusability(mainWindow) {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (process.platform !== 'win32' && process.platform !== 'darwin') return;
+    const nonFocusable = currentView === 'assistant' && mouseEventsIgnored && storage.getPreferences().nonFocusableSession !== false;
+    mainWindow.setFocusable(!nonFocusable);
+}
 
 function setWindowClickThrough(mainWindow, enabled) {
     if (mainWindow.isDestroyed()) return false;
     mouseEventsIgnored = enabled;
     if (enabled) mainWindow.setIgnoreMouseEvents(true, { forward: true });
     else mainWindow.setIgnoreMouseEvents(false);
+    applyWindowFocusability(mainWindow);
     mainWindow.webContents.send('click-through-toggled', enabled);
     return true;
 }
@@ -559,6 +578,7 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef, ip
     });
     ipcMain.on('view-changed', (event, view) => {
         if (!mainWindow.isDestroyed()) {
+            currentView = view;
             const isLiveMode = view === 'assistant';
 
             if (process.platform !== 'win32') {
@@ -569,19 +589,11 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef, ip
                 });
             }
 
-            if (!isLiveMode) {
-                setWindowClickThrough(mainWindow, false);
-            }
-
-            // 实时视图叠在视频/会议窗上：点面板上的按钮不该把焦点从背后窗口夺走。Win 下 setFocusable(false)
-            // 即 WS_EX_NOACTIVATE——窗口不再被激活，但鼠标点击照旧可达（按钮、拖拽、滚轮都正常），于是背后
-            // 窗口保持焦点。代价是实时视图收不到键盘输入（快捷键全是 globalShortcut，不受影响）。默认开启，
-            // 但部分网站/会议软件会检测窗口聚焦率，所以留了 nonFocusableSession 偏好可关（关掉后实时视图恢复
-            // 可聚焦）。设置等其他视图保持可聚焦，以便使用输入框。setFocusable 只支持 Win/macOS。
-            if (process.platform === 'win32' || process.platform === 'darwin') {
-                const nonFocusable = storage.getPreferences().nonFocusableSession !== false;
-                mainWindow.setFocusable(!(isLiveMode && nonFocusable));
-            }
+            // 离开实时视图强制关穿透（setWindowClickThrough 内部会重算可聚焦性）。进入实时视图不动穿透状态：
+            // 穿透此时通常是关的（离开时被关掉），所以先处于交互模式（可聚焦），直到用户按 ⌘M 开穿透。
+            // 规则见 applyWindowFocusability。
+            if (!isLiveMode) setWindowClickThrough(mainWindow, false);
+            else applyWindowFocusability(mainWindow);
             refreshWindowsHitTest(mainWindow);
         }
     });
@@ -619,6 +631,7 @@ module.exports = {
     reassertContentProtection,
     createWindow,
     applyOverlayDisplay,
+    applyWindowFocusability,
     listDisplays,
     getDefaultKeybinds,
     updateGlobalShortcuts,

@@ -31,7 +31,7 @@ const { DEFAULT_PURPOSE_PROMPTS, getPurposePrompt } = require('./utils/session-p
 
 const DEFAULT_PREFERENCES = {
     showMenuBarIcon: true,
-    // Live view does not take keyboard focus (WS_EX_NOACTIVATE on Windows); see view-changed in utils/window.js.
+    // Live view with click-through on does not take keyboard focus (WS_EX_NOACTIVATE on Windows); see applyWindowFocusability in utils/window.js.
     nonFocusableSession: true,
     // Display the main window is placed on (Electron display.id); null = system default. See utils/window.js.
     overlayDisplayId: null,
