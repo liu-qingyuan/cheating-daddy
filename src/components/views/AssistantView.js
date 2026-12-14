@@ -119,6 +119,29 @@ export class AssistantView extends LocalizedElement {
             padding: 0;
         }
 
+        .response-container pre.code-lines {
+            tab-size: 4;
+        }
+
+        .response-container pre.code-lines .line {
+            display: block;
+            min-height: 1.4em;
+        }
+
+        .response-container pre.code-lines .ln {
+            display: inline-block;
+            min-width: 2.5ch;
+            margin-right: 1.5ch;
+            text-align: right;
+            color: var(--text-muted);
+            opacity: 0.6;
+            user-select: none;
+        }
+
+        .response-container pre.code-lines .indent {
+            background-image: repeating-linear-gradient(to right, var(--border-strong) 0 1px, transparent 1px var(--indent-width));
+        }
+
         .response-container a {
             color: var(--accent);
             text-decoration: underline;
@@ -425,6 +448,7 @@ export class AssistantView extends LocalizedElement {
                     label.textContent = alt;
                     return label.innerHTML;
                 };
+                renderer.code = code => this.renderCodeBlock(code);
                 const rendered = window.marked.parse(content, { breaks: true, gfm: true, sanitize: true, silent: true, renderer });
                 return this.wrapWordsInSpans(rendered);
             } catch (error) {
@@ -434,6 +458,22 @@ export class AssistantView extends LocalizedElement {
         const text = document.createElement('div');
         text.textContent = content;
         return text.innerHTML;
+    }
+
+    renderCodeBlock(code) {
+        const escape = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const lines = String(code).replace(/\n$/, '').split('\n');
+        const width = indent => indent.replace(/\t/g, '    ').length;
+        const sizes = lines.map(line => width(line.match(/^[ \t]*/)[0])).filter(size => size > 0);
+        const unit = sizes.length ? Math.min(8, Math.max(2, Math.min(...sizes))) : 4;
+        const body = lines
+            .map((line, index) => {
+                const indent = line.match(/^[ \t]*/)[0];
+                const guide = indent && line.trim() ? '<span class="indent">' + escape(indent) + '</span>' : escape(indent);
+                return '<span class="line"><span class="ln">' + (index + 1) + '</span>' + guide + escape(line.slice(indent.length)) + '</span>';
+            })
+            .join('');
+        return '<pre class="code-lines" style="--indent-width: ' + unit + 'ch"><code>' + body + '</code></pre>\n';
     }
 
     wrapWordsInSpans(html) {
